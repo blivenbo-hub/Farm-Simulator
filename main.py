@@ -44,11 +44,14 @@ def main(page: ft.Page):
             page.overlay.append(snack)
             snack.open = True
 
+    game_ready = False
+
     def refresh_all():
+        if not game_ready:
+            return
         build_view()
         page.update()
 
-    game = fb.FarmGame(on_update=refresh_all, on_notify=notify)
 
     async def trigger(fn, *args):
         result = fn(*args)
@@ -399,6 +402,9 @@ def main(page: ft.Page):
         log_card = card("Activity Log", [log_column])
 
         content_area.controls = [top_bar, *body, log_card]
+
+    game = fb.FarmGame(on_update=refresh_all, on_notify=notify)
+    game_ready = True
 
     if game.has_save():
         game.load_game()
