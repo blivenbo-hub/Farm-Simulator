@@ -1,0 +1,36 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Install Flet CLI
+        run: pip install "flet[cli]"
+
+      - name: Build APK
+        run: flet build apk --split-per-abi --project "FarmSimulator" --product "Farm Simulator"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FarmSimulator-APK
+          path: build/apk/*.apk
+
