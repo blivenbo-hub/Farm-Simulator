@@ -973,4 +973,3 @@ class FarmGame:
         self.g += amount
         self._emit(f"Exchanged ${amount} Fishing Cash → {amount} Farm Gold!", "positive")
         self.check_level_up()
-
