@@ -1,6 +1,7 @@
 import inspect
 import flet as ft
 import farm_backend as fb
+from casino import CasinoBackend
 
 
 def main(page: ft.Page):
@@ -360,6 +361,313 @@ def main(page: ft.Page):
         bait_card = card("Bait Shop", [ft.Row(bait_shop_btns, wrap=True, spacing=8)])
 
         return [fish_stats, dock_card, market_card, tackle_card, bait_card]
+
+
+def build_casino_view(page: ft.Page, backend, on_return_to_farm):
+    # 1. Immediate Level 10 Gate
+    if backend.level < 10:
+        levels_left = 10 - backend.level
+        return ft.Container(
+            expand=True,
+            padding=24,
+            alignment=ft.Alignment(0, 0),
+            content=ft.Column(
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                alignment=ft.MainAxisAlignment.CENTER,
+                spacing=16,
+                controls=[
+                    ft.Icon(ft.Icons.LOCK_OUTLINE, size=64, color=ft.Colors.AMBER_400),
+                    ft.Text("Tavern Casino Locked", size=24, weight=ft.FontWeight.BOLD),
+                    ft.Text(
+                        f"Reach Farm Level 10 to unlock Sweat, Faro, Roulette, and Baccarat.\n"
+                        f"Current Farm Level: {backend.level} ({levels_left} level{'s' if levels_left != 1 else ''} to go)",
+                        text_align=ft.TextAlign.CENTER,
+                        color=ft.Colors.GREY_300,
+                    ),
+                    ft.ProgressBar(
+                        value=min(backend.level / 10, 1.0),
+                        width=260,
+                        color=ft.Colors.AMBER_400,
+                    ),
+                    ft.FilledButton(
+                        "Return to Farm",
+                        icon=ft.Icons.ARROW_BACK,
+                        on_click=lambda _: on_return_to_farm(),
+                    ),
+                ],
+            ),
+        )
+
+    # 2. Unlocked Casino State
+    state = {"active_game": "sweat"}
+
+    gold_text = ft.Text(size=16, weight=ft.FontWeight.BOLD, color=ft.Colors.AMBER_300)
+    level_text = ft.Text(size=14, color=ft.Colors.CYAN_200)
+    xp_bar = ft.ProgressBar(width=280, color=ft.Colors.AMBER_400)
+    result_banner = ft.Container(
+        padding=12,
+        border_radius=8,
+        bgcolor=ft.Colors.BLUE_GREY_900,
+        content=ft.Text("Place a wager to begin.", size=14, color=ft.Colors.WHITE),
+    )
+
+    wager_input = ft.TextField(
+        label="Wager (Gold)",
+        value="10",
+        width=150,
+        keyboard_type=ft.KeyboardType.NUMBER,
+    )
+
+    def set_wager(amount):
+        wager_input.value = str(max(1, int(amount)))
+        page.update()
+
+    wager_row = ft.Row(
+        wrap=True,
+        spacing=8,
+        controls=[
+            wager_input,
+            ft.OutlinedButton("10", on_click=lambda _: set_wager(10)),
+            ft.OutlinedButton("50", on_click=lambda _: set_wager(50)),
+            ft.OutlinedButton("100", on_click=lambda _: set_wager(100)),
+            ft.OutlinedButton("Max", on_click=lambda _: set_wager(backend.gold)),
+        ],
+    )
+
+    def refresh_casino_header():
+        status = backend.casino.get_status()
+        gold_text.value = f"Gold: {status['gold']}"
+        level_text.value = (
+            f"Casino Lvl {status['casino_level']}  |  "
+            f"Total Won: {status['total_won']} / {status['next_level_goal']}"
+        )
+        prev_goal = status["next_level_goal"] - 500
+        span_progress = (status["total_won"] - prev_goal) / 500
+        xp_bar.value = max(0.0, min(1.0, span_progress))
+
+    def show_result(res):
+        result_banner.content.value = res["message"]
+        if not res.get("ok"):
+            result_banner.bgcolor = ft.Colors.RED_900
+        elif res.get("won"):
+            result_banner.bgcolor = ft.Colors.GREEN_900
+        else:
+            result_banner.bgcolor = ft.Colors.BLUE_GREY_900
+        refresh_casino_header()
+        page.update()
+
+    # --- Game Panels ---
+    # A. SWEAT
+    sweat_num = ft.TextField(
+        label="Target Roll (2-12)",
+        value="7",
+        width=160,
+        keyboard_type=ft.KeyboardType.NUMBER,
+    )
+
+    def on_play_sweat(_):
+        res = backend.casino.play_sweat(sweat_num.value, wager_input.value)
+        show_result(res)
+
+    sweat_panel = ft.Column(
+        spacing=12,
+        controls=[
+            ft.Text("Sweat (2d6 Dice)", size=18, weight=ft.FontWeight.BOLD),
+            ft.Text(
+                "2/12: 34x | 3/11: 16x | 4/10: 10x | 5/9: 7x | 6/8: 5x | 7: 4x",
+                size=12,
+                color=ft.Colors.GREY_400,
+            ),
+            sweat_num,
+            ft.FilledButton("Roll Dice", icon=ft.Icons.CASINO, on_click=on_play_sweat),
+        ],
+    )
+
+    # B. FARO
+    faro_type = ft.Dropdown(
+        label="Bet Category",
+        value="suit",
+        width=160,
+        options=[
+            ft.dropdown.Option("suit", "Suit (4x)"),
+            ft.dropdown.Option("value", "Value (4x)"),
+            ft.dropdown.Option("card", "Exact Card (50x)"),
+        ],
+    )
+    faro_pick = ft.TextField(
+        label="Selection (e.g. Hearts, K, AS)",
+        value="Hearts",
+        width=220,
+    )
+
+    def on_play_faro(_):
+        res = backend.casino.play_faro(faro_type.value, faro_pick.value, wager_input.value)
+        show_result(res)
+
+    faro_panel = ft.Column(
+        spacing=12,
+        controls=[
+            ft.Text("Faro Card Draw", size=18, weight=ft.FontWeight.BOLD),
+            ft.Text(
+                "Suit: Spades/Hearts/Diamonds/Clubs | Value: A, K, Q, J, 10-2 | Card: AS, 10H, KD",
+                size=12,
+                color=ft.Colors.GREY_400,
+            ),
+            ft.Row(wrap=True, spacing=10, controls=[faro_type, faro_pick]),
+            ft.FilledButton("Draw Card", icon=ft.Icons.STYLE, on_click=on_play_faro),
+        ],
+    )
+
+    # C. ROULETTE
+    roulette_type = ft.Dropdown(
+        label="Bet Type",
+        value="color",
+        width=170,
+        options=[
+            ft.dropdown.Option("color", "Color (2x)"),
+            ft.dropdown.Option("parity", "Even/Odd (2x)"),
+            ft.dropdown.Option("half", "Low/High (2x)"),
+            ft.dropdown.Option("dozen", "Dozen 1st-3rd (3x)"),
+            ft.dropdown.Option("column", "Column 1-3 (3x)"),
+            ft.dropdown.Option("line", "Six-Line 1-11 (6x)"),
+            ft.dropdown.Option("corner", "Corner 1-32 (9x)"),
+            ft.dropdown.Option("street", "Street 1-12 (12x)"),
+            ft.dropdown.Option("split", "Split a,b (18x)"),
+            ft.dropdown.Option("straight", "Straight 0-36 (36x)"),
+        ],
+    )
+    roulette_pick = ft.TextField(
+        label="Pick (red, even, 1st, 14,15, 7)",
+        value="red",
+        width=220,
+    )
+    active_bets_text = ft.Text("Active Table Bets: None", size=12, color=ft.Colors.AMBER_200)
+
+    def sync_roulette_list():
+        bets = backend.casino.roulette_bets
+        if not bets:
+            active_bets_text.value = "Active Table Bets: None"
+        else:
+            summary = ", ".join(f"{b['label']} ({b['wager']}g @ {b['mult']}x)" for b in bets)
+            active_bets_text.value = f"Active Table Bets: {summary}"
+
+    def on_add_roulette(_):
+        res = backend.casino.place_roulette_bet(
+            roulette_type.value, roulette_pick.value, wager_input.value
+        )
+        sync_roulette_list()
+        show_result(res)
+
+    def on_clear_roulette(_):
+        res = backend.casino.clear_roulette_bets()
+        sync_roulette_list()
+        show_result(res)
+
+    def on_spin_roulette(_):
+        res = backend.casino.spin_roulette()
+        sync_roulette_list()
+        show_result(res)
+
+    roulette_panel = ft.Column(
+        spacing=12,
+        controls=[
+            ft.Text("European Roulette (0-36)", size=18, weight=ft.FontWeight.BOLD),
+            ft.Row(wrap=True, spacing=10, controls=[roulette_type, roulette_pick]),
+            active_bets_text,
+            ft.Row(
+                wrap=True,
+                spacing=8,
+                controls=[
+                    ft.FilledButton("Add Bet", icon=ft.Icons.ADD, on_click=on_add_roulette),
+                    ft.FilledButton("Spin Wheel", icon=ft.Icons.REFRESH, on_click=on_spin_roulette),
+                    ft.OutlinedButton("Clear & Refund", on_click=on_clear_roulette),
+                ],
+            ),
+        ],
+    )
+
+    # D. BACCARAT
+    def on_play_baccarat(side):
+        res = backend.casino.play_baccarat(side, wager_input.value)
+        show_result(res)
+
+    baccarat_panel = ft.Column(
+        spacing=12,
+        controls=[
+            ft.Text("Baccarat (Punto Banco)", size=18, weight=ft.FontWeight.BOLD),
+            ft.Text(
+                "Auto-deals 8-deck shoe. Ties push Player/Banker; Banker 3-card 6 pushes.",
+                size=12,
+                color=ft.Colors.GREY_400,
+            ),
+            ft.Row(
+                wrap=True,
+                spacing=10,
+                controls=[
+                    ft.FilledButton("Bet Player (2x)", on_click=lambda _: on_play_baccarat("player")),
+                    ft.FilledButton("Bet Banker (2x)", on_click=lambda _: on_play_baccarat("banker")),
+                    ft.OutlinedButton("Bet Tie (10x)", on_click=lambda _: on_play_baccarat("tie")),
+                ],
+            ),
+        ],
+    )
+
+    panels = {
+        "sweat": sweat_panel,
+        "faro": faro_panel,
+        "roulette": roulette_panel,
+        "baccarat": baccarat_panel,
+    }
+    game_container = ft.Container(
+        padding=16,
+        border_radius=12,
+        bgcolor=ft.Colors.GREY_900,
+        content=panels["sweat"],
+    )
+
+    def switch_game(game_key):
+        state["active_game"] = game_key
+        game_container.content = panels[game_key]
+        for key, btn in nav_buttons.items():
+            btn.bgcolor = ft.Colors.AMBER_700 if key == game_key else ft.Colors.BLUE_GREY_800
+        page.update()
+
+    nav_buttons = {
+        "sweat": ft.FilledButton("Sweat", on_click=lambda _: switch_game("sweat")),
+        "faro": ft.FilledButton("Faro", on_click=lambda _: switch_game("faro")),
+        "roulette": ft.FilledButton("Roulette", on_click=lambda _: switch_game("roulette")),
+        "baccarat": ft.FilledButton("Baccarat", on_click=lambda _: switch_game("baccarat")),
+    }
+    switch_game("sweat")
+    refresh_casino_header()
+
+    return ft.Column(
+        expand=True,
+        scroll=ft.ScrollMode.AUTO,
+        spacing=14,
+        controls=[
+            ft.Row(
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                controls=[
+                    ft.Text("Tavern Casino", size=22, weight=ft.FontWeight.BOLD),
+                    ft.OutlinedButton(
+                        "Return to Farm",
+                        icon=ft.Icons.ARROW_BACK,
+                        on_click=lambda _: on_return_to_farm(),
+                    ),
+                ],
+            ),
+            gold_text,
+            level_text,
+            xp_bar,
+            ft.Row(wrap=True, spacing=8, controls=list(nav_buttons.values())),
+            wager_row,
+            game_container,
+            result_banner,
+        ],
+    )
+
+
 
     # ============================================================
     # MAIN LAYOUT

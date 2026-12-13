@@ -2,7 +2,7 @@ import asyncio
 import os
 import pickle
 import random
-
+from casino import CasinoBackend
 # ============================================================
 # FARM & BAKERY CONSTANTS
 # ============================================================
@@ -165,7 +165,11 @@ class FarmGame:
         self.on_notify = on_notify or (lambda msg, kind="info": None)
         self.active_tasks = 0
         self.reset()
-
+        self.casino = CasinoBackend(
+    get_gold=lambda: self.gold,
+    set_gold=lambda val: setattr(self, "gold", val),
+    get_farm_level=lambda: self.level,
+    save_game=self.save
     def reset(self):
         # Farm & Bakery state
         self.w = 0
@@ -227,6 +231,8 @@ class FarmGame:
 
     def save_game(self):
         game_data = {
+            # Casino
+            "casino": self.casino.to_dict()
             # Farm
             "w": self.w, "f": self.f, "b": self.b, "g": self.g,
             "eg": self.eg, "cre": self.cre, "su": self.su, "wc": self.wc, "ca": self.ca,
