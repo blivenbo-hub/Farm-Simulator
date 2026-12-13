@@ -365,8 +365,8 @@ def main(page: ft.Page):
 
 def build_casino_view(page: ft.Page, backend, on_return_to_farm):
     # 1. Immediate Level 10 Gate
-    if backend.level < 10:
-        levels_left = 10 - backend.level
+    if backend.lvl < 10:
+        levels_left = 10 - backend.lvl
         return ft.Container(
             expand=True,
             padding=24,
@@ -380,12 +380,12 @@ def build_casino_view(page: ft.Page, backend, on_return_to_farm):
                     ft.Text("Tavern Casino Locked", size=24, weight=ft.FontWeight.BOLD),
                     ft.Text(
                         f"Reach Farm Level 10 to unlock Sweat, Faro, Roulette, and Baccarat.\n"
-                        f"Current Farm Level: {backend.level} ({levels_left} level{'s' if levels_left != 1 else ''} to go)",
+                        f"Current Farm Level: {backend.lvl} ({levels_left} level{'s' if levels_left != 1 else ''} to go)",
                         text_align=ft.TextAlign.CENTER,
                         color=ft.Colors.GREY_300,
                     ),
                     ft.ProgressBar(
-                        value=min(backend.level / 10, 1.0),
+                        value=min(backend.lvl / 10, 1.0),
                         width=260,
                         color=ft.Colors.AMBER_400,
                     ),

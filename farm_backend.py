@@ -166,10 +166,11 @@ class FarmGame:
         self.active_tasks = 0
         self.reset()
         self.casino = CasinoBackend(
-    get_gold=lambda: self.gold,
-    set_gold=lambda val: setattr(self, "gold", val),
-    get_farm_level=lambda: self.level,
-    save_game=self.save
+            get_gold=lambda: self.g,
+            set_gold=lambda val: setattr(self, "g", val),
+            get_farm_level=lambda: self.lvl,
+            save_game=self.save_game,
+        )
     def reset(self):
         # Farm & Bakery state
         self.w = 0
@@ -232,7 +233,7 @@ class FarmGame:
     def save_game(self):
         game_data = {
             # Casino
-            "casino": self.casino.to_dict()
+            "casino": self.casino.to_dict(),
             # Farm
             "w": self.w, "f": self.f, "b": self.b, "g": self.g,
             "eg": self.eg, "cre": self.cre, "su": self.su, "wc": self.wc, "ca": self.ca,
