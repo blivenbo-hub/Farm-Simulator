@@ -270,7 +270,11 @@ class FarmGame:
             # Reset first so older saves missing fishing keys still load cleanly
             self.reset()
             for key, val in data.items():
-                if hasattr(self, key):
+                if key == "casino" and isinstance(val, dict):
+                    for c_key, c_val in val.items():
+                        if hasattr(self.casino, c_key):
+                            setattr(self.casino, c_key, c_val)
+                elif hasattr(self, key):
                     setattr(self, key, val)
 
             # Ensure all fish and bait keys exist
